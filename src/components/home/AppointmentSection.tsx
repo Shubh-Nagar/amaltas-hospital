@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/Container';
 import { Reveal } from '@/components/ui/Reveal';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { sendForm } from '@/lib/sendForm';
 import {
   localISODate,
   normaliseIndianMobile,
@@ -84,8 +85,8 @@ function validate(form: Form, doctorNames: string[]): Errors {
 /**
  * "Contact for Emergency Services" beside the "Book an Appointment" form —
  * both carried over from the amaltashospital.in homepage. Like the full
- * booking page this collects a REQUEST; the team calls back to confirm.
- * TODO(integration): POST to the scheduling endpoint.
+ * booking page this collects a REQUEST, emailed to the hospital inbox; the
+ * team calls back to confirm.
  */
 export function AppointmentSection() {
   const [form, setForm] = useState<Form>(empty);
@@ -93,6 +94,8 @@ export function AppointmentSection() {
   const [touched, setTouched] = useState<Partial<Record<keyof Form, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const slug = specialityOptions.find((o) => o.label === form.speciality)?.slug;
@@ -115,22 +118,41 @@ export function AppointmentSection() {
     className: inputCls(!!errorFor(k)),
   });
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    if (sending) return;
     setSubmitted(true);
     const first = fieldOrder.find((k) => allErrors[k]);
     if (first) {
       formRef.current?.querySelector<HTMLElement>(`#appt-${first}`)?.focus();
       return;
     }
-    // Store tidy values: collapsed whitespace, 10-digit mobile, trimmed email.
-    setForm((f) => ({
-      ...f,
-      name: f.name.trim().replace(/\s+/g, ' '),
-      mobile: normaliseIndianMobile(f.mobile) ?? f.mobile,
-      email: f.email.trim(),
-    }));
-    setSent(true);
+    // Tidy values: collapsed whitespace, 10-digit mobile, trimmed email.
+    const tidy = {
+      ...form,
+      name: form.name.trim().replace(/\s+/g, ' '),
+      mobile: normaliseIndianMobile(form.mobile) ?? form.mobile,
+      email: form.email.trim(),
+    };
+    setSending(true);
+    setSendError(false);
+    try {
+      await sendForm(`Appointment request — ${tidy.name}`, {
+        Form: 'Homepage appointment form',
+        Name: tidy.name,
+        Mobile: tidy.mobile,
+        Email: tidy.email,
+        Speciality: tidy.speciality,
+        Doctor: tidy.doctor || 'Any available doctor',
+        'Preferred date': tidy.date,
+      });
+      setForm(tidy);
+      setSent(true);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
+    }
   }
 
   function reset() {
@@ -138,6 +160,7 @@ export function AppointmentSection() {
     setTouched({});
     setSubmitted(false);
     setSent(false);
+    setSendError(false);
   }
 
   return (
@@ -275,10 +298,16 @@ export function AppointmentSection() {
                     />
                   </Field>
                   <div className="sm:col-span-2">
-                    <Button type="submit" className="w-full !py-3.5 sm:w-auto sm:min-w-[14rem]">
-                      <CalendarPlus className="h-4 w-4" aria-hidden /> Make Appointment
+                    <Button type="submit" disabled={sending} className="w-full !py-3.5 sm:w-auto sm:min-w-[14rem]">
+                      <CalendarPlus className="h-4 w-4" aria-hidden /> {sending ? 'Sending…' : 'Make Appointment'}
                     </Button>
                   </div>
+                  {sendError && (
+                    <p className="text-sm text-error sm:col-span-2" role="alert">
+                      Sorry, we couldn’t send your request. Please try again, or call{' '}
+                      <a href={tel(site.phone.tollFree)} className="font-semibold underline">{site.phone.tollFree}</a> to book.
+                    </p>
+                  )}
                   <p className="text-xs text-muted sm:col-span-2">
                     This is a request, not a confirmed booking. Please don’t share sensitive medical details here.
                   </p>

@@ -8,6 +8,7 @@ import { pageImages } from '@/data/pageImages';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { sendForm } from '@/lib/sendForm';
 
 const mapQuery = encodeURIComponent(`${site.name} ${site.address.line1} ${site.address.city}`);
 
@@ -15,6 +16,27 @@ export default function ContactPage() {
   const [sent, setSent] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const valid = form.name.trim() && form.message.trim();
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+
+  async function send() {
+    if (!valid || sending) return;
+    setSending(true);
+    setSendError(false);
+    try {
+      await sendForm(`Website enquiry — ${form.name.trim()}`, {
+        Form: 'Contact page enquiry',
+        Name: form.name.trim(),
+        Email: form.email.trim(),
+        Message: form.message.trim(),
+      });
+      setSent(true);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <>
@@ -33,7 +55,7 @@ export default function ContactPage() {
               <Button href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}><Navigation className="h-4 w-4" aria-hidden /> Get directions</Button>
             </div>
 
-            {/* General enquiry form (non-medical). TODO: wire to secure endpoint. */}
+            {/* General enquiry form (non-medical), emailed to the hospital inbox. */}
             <div className="mt-8 rounded-2xl border border-line bg-surface p-6 shadow-card">
               <h2 className="text-h4 text-brand-900">Send a general enquiry</h2>
               {sent ? (
@@ -46,7 +68,13 @@ export default function ContactPage() {
                     className="rounded-xl border border-line px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
                   <textarea placeholder="How can we help? (Please don’t include sensitive medical details.)" rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} aria-label="Message"
                     className="rounded-xl border border-line px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
-                  <div><Button type="button" onClick={() => valid && setSent(true)}>Send enquiry</Button></div>
+                  <div><Button type="button" onClick={send} disabled={sending}>{sending ? 'Sending…' : 'Send enquiry'}</Button></div>
+                  {sendError && (
+                    <p className="text-sm text-error" role="alert">
+                      Sorry, we couldn’t send your message. Please try again, or call{' '}
+                      <a href={`tel:${site.phone.tollFree.replace(/[^+\d]/g, '')}`} className="font-semibold underline">{site.phone.tollFree}</a>.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

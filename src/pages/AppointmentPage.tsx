@@ -10,14 +10,12 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { pageImages } from '@/data/pageImages';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { sendForm } from '@/lib/sendForm';
 
 /**
  * Appointment REQUEST flow. No real-time scheduling API exists, so we do NOT
- * fabricate availability. The form collects a request and is structured so a
- * scheduling API can be integrated at the `submit` step later.
- *
- * TODO(integration): POST the payload to a secure backend endpoint. Do not
- * store patient data client-side. See docs/architecture/technical-architecture.md.
+ * fabricate availability. The request is emailed to the hospital inbox and
+ * the team calls back to confirm. Patient data is not stored client-side.
  */
 const steps = ['Specialty', 'Doctor', 'Preferred time', 'Your details'] as const;
 
@@ -38,6 +36,8 @@ export default function AppointmentPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
 
   const doctorOptions = doctors.filter((d) => !form.specialty || d.specialtySlugs.includes(form.specialty));
 
@@ -57,10 +57,29 @@ export default function AppointmentPage() {
 
   function next() { if (validateStep()) setStep((s) => Math.min(s + 1, steps.length - 1)); }
   function back() { setErrors({}); setStep((s) => Math.max(s - 1, 0)); }
-  function submit() {
-    if (!validateStep()) return;
-    // TODO: send `form` to secure scheduling endpoint.
-    setSubmitted(true);
+  async function submit() {
+    if (sending || !validateStep()) return;
+    const specialty = specialties.find((s) => s.slug === form.specialty);
+    const doctor = doctors.find((d) => d.slug === form.doctor);
+    setSending(true);
+    setSendError(false);
+    try {
+      await sendForm(`Appointment request — ${form.name.trim()}`, {
+        Form: 'Appointment page',
+        Name: form.name.trim(),
+        Phone: form.phone.trim(),
+        Specialty: specialty?.name ?? form.specialty,
+        Doctor: doctor?.name ?? 'No preference',
+        'Preferred date': form.date,
+        'Preferred time': form.slot || 'Any',
+        'Reason for visit': form.reason.trim() || '—',
+      });
+      setSubmitted(true);
+    } catch {
+      setSendError(true);
+    } finally {
+      setSending(false);
+    }
   }
 
   if (submitted) {
@@ -178,6 +197,12 @@ export default function AppointmentPage() {
                     className="w-full rounded-xl border border-line bg-surface px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
                 </Field>
                 <p className="text-xs text-muted">By submitting, you agree to be contacted about this request. Please don’t share sensitive medical details here.</p>
+                {sendError && (
+                  <p className="text-sm text-error" role="alert">
+                    Sorry, we couldn’t send your request. Please try again, or call{' '}
+                    <a href={`tel:${site.phone.tollFree.replace(/[^+\d]/g, '')}`} className="font-semibold underline">{site.phone.tollFree}</a> to book.
+                  </p>
+                )}
               </div>
             )}
 
@@ -188,7 +213,7 @@ export default function AppointmentPage() {
               {step < steps.length - 1 ? (
                 <Button type="button" onClick={next}>Continue <ChevronRight className="h-4 w-4" aria-hidden /></Button>
               ) : (
-                <Button type="button" onClick={submit}>Submit request</Button>
+                <Button type="button" onClick={submit} disabled={sending}>{sending ? 'Sending…' : 'Submit request'}</Button>
               )}
             </div>
           </div>

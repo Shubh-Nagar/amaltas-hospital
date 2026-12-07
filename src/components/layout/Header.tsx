@@ -14,7 +14,7 @@ const quickActions = [
   { label: 'Health Packages', to: '/health-packages', icon: HeartPulse },
 ];
 
-function Logo({ light }: { light: boolean }) {
+function Logo() {
   return (
     <Link to="/" className="flex shrink-0 items-center" aria-label={`${site.name} — home`}>
       <img
@@ -22,7 +22,7 @@ function Logo({ light }: { light: boolean }) {
         alt={site.name}
         width={417}
         height={106}
-        className={cn('h-10 w-auto transition-[filter] duration-300 sm:h-12', light && 'brightness-0 invert')}
+        className="h-12 w-auto sm:h-16"
       />
     </Link>
   );
@@ -50,10 +50,8 @@ export function Header() {
   const headerRef = useRef<HTMLElement>(null);
   const [height, setHeight] = useState(0);
 
-  /* The homepage hero runs under the header, so the bar can start transparent
-     and settle into the solid treatment once the user scrolls past the top. */
+  /* The homepage hero runs under the header; the header itself stays solid. */
   const overlay = pathname === '/';
-  const transparent = overlay && !scrolled;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -74,10 +72,7 @@ export function Header() {
     return () => ro.disconnect();
   }, []);
 
-  const iconBtn = cn(
-    'inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors',
-    transparent ? 'text-white hover:bg-white/10' : 'text-brand-800 hover:bg-brand-50',
-  );
+  const iconBtn = 'inline-flex h-10 w-10 items-center justify-center rounded-full text-brand-800 transition-colors hover:bg-brand-50';
 
   return (
     <>
@@ -87,17 +82,13 @@ export function Header() {
         ref={headerRef}
         style={overlay && height ? { marginBottom: -height } : undefined}
         className={cn(
-          'sticky top-0 z-50 border-b transition-[background-color,box-shadow,border-color] duration-300',
-          transparent
-            ? 'border-transparent bg-transparent'
-            : scrolled
-              ? 'border-line bg-surface/95 shadow-header backdrop-blur'
-              : 'border-line bg-surface',
+          'sticky top-0 z-50 border-b border-line transition-[background-color,box-shadow] duration-300',
+          scrolled ? 'bg-surface/95 shadow-header backdrop-blur' : 'bg-surface',
         )}
       >
         {/* Tier 1 — logo and patient actions */}
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <Logo light={transparent} />
+          <Logo />
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="hidden items-center gap-2 lg:flex">
@@ -105,12 +96,7 @@ export function Header() {
                 <Link
                   key={to}
                   to={to}
-                  className={cn(
-                    'inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors',
-                    transparent
-                      ? 'border-white/40 text-white hover:bg-white/10'
-                      : 'border-brand-700/20 text-brand-800 hover:border-brand-700/40 hover:bg-brand-50',
-                  )}
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-brand-700/20 px-4 py-2 text-sm font-medium text-brand-800 transition-colors hover:border-brand-700/40 hover:bg-brand-50"
                 >
                   <Icon className="h-4 w-4" aria-hidden />
                   {label}
@@ -120,10 +106,7 @@ export function Header() {
 
             <Link
               to="/patients/appointment"
-              className={cn(
-                'hidden items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-colors sm:inline-flex',
-                transparent ? 'bg-accent-500 text-brand-950 hover:bg-accent-400' : 'bg-brand-700 text-white hover:bg-brand-800',
-              )}
+              className="hidden items-center gap-2 whitespace-nowrap rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 sm:inline-flex"
             >
               <CalendarPlus className="h-4 w-4" aria-hidden />
               Book Appointment
@@ -140,14 +123,9 @@ export function Header() {
         </div>
 
         {/* Tier 2 — information menu (desktop) */}
-        <div
-          className={cn(
-            'hidden border-t transition-colors duration-300 lg:block',
-            transparent ? 'border-white/15' : 'border-line',
-          )}
-        >
+        <div className="hidden border-t border-line lg:block">
           <div className="mx-auto flex max-w-[1600px] justify-center px-6 py-1 lg:px-8">
-            <MegaMenu tone={transparent ? 'light' : 'dark'} />
+            <MegaMenu tone="dark" />
           </div>
         </div>
       </header>
